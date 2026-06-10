@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kasir Coffee & Pastry</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="login-wrapper">
+        <div class="login-box">
+            <h1>☕ KasirPOS</h1>
+            <p>Silakan masuk ke akun Anda</p>
+            
+            <form id="loginForm">
+                <input type="email" id="email" placeholder="Alamat Email" required>
+                
+                <input type="password" id="pin" placeholder="PIN Akses" required>
+                <button type="submit">Masuk</button>
+            </form>
+            
+            <p id="error-message" style="color: red; display: none; margin-top: 15px;">Email atau PIN salah!</p>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

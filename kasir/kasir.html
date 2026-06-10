@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Layar Kasir POS</title>
+    <style>
+        /* Reset & Base */
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #f8f9fa; display: flex; height: 100vh; overflow: hidden; }
+
+        /* HEADER */
+        header { background-color: #5c3a21; color: white; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; position: fixed; width: 100%; top: 0; z-index: 100; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .header-left { display: flex; align-items: center; gap: 15px; }
+        .burger-btn { background: none; border: none; color: white; font-size: 26px; cursor: pointer; transition: 0.2s; }
+        .burger-btn:hover { transform: scale(1.1); }
+        .badge { background-color: rgba(255,255,255,0.2); padding: 5px 12px; border-radius: 20px; font-size: 12px; margin-left: 10px;}
+
+        /* SIDEBAR & OVERLAY */
+        .sidebar-overlay { position: fixed; top: 56px; left: 0; width: 100%; height: calc(100vh - 56px); background: rgba(0,0,0,0.5); z-index: 98; opacity: 0; visibility: hidden; transition: 0.3s; }
+        .sidebar-overlay.active { opacity: 1; visibility: visible; }
+        .sidebar { position: fixed; left: -250px; top: 56px; width: 250px; height: calc(100% - 56px); background-color: #fff; box-shadow: 2px 0 10px rgba(0,0,0,0.1); transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1); z-index: 99; padding-top: 10px; }
+        .sidebar.active { left: 0; }
+        .sidebar a { display: block; padding: 15px 20px; color: #333; text-decoration: none; border-bottom: 1px solid #f0f0f0; font-weight: 500; cursor: pointer;}
+        .sidebar a:hover { background-color: #f5f0eb; color: #8B4513; padding-left: 25px; transition: 0.2s;}
+
+        /* MAIN LAYOUT */
+        .main-content { display: flex; width: 100%; margin-top: 56px; height: calc(100vh - 56px); }
+
+        /* AREA KIRI: GRID MENU */
+        .menu-area { flex: 7; padding: 20px; overflow-y: auto; background-color: #fcfcfc; }
+        .search-bar { width: 100%; padding: 12px 15px; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 20px; font-size: 14px; outline: none;}
+        .search-bar:focus { border-color: #8B4513; }
+        .category-pills { display: flex; gap: 10px; margin-bottom: 20px; overflow-x: auto; padding-bottom: 5px;}
+        .pill { padding: 8px 18px; border: 1px solid #ddd; border-radius: 25px; background: white; cursor: pointer; white-space: nowrap; font-size: 14px; font-weight: 500; color: #555;}
+        .pill.active { background-color: #5c3a21; color: white; border-color: #5c3a21; }
+
+        .menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 15px; }
+        .menu-card { background: white; border: 1px solid #eaeaea; border-radius: 12px; padding: 15px; text-align: left; cursor: pointer; transition: all 0.2s; box-shadow: 0 2px 4px rgba(0,0,0,0.02); }
+        .menu-card:hover { transform: translateY(-3px); box-shadow: 0 6px 12px rgba(0,0,0,0.08); border-color: #8B4513; }
+        .menu-icon { font-size: 35px; margin-bottom: 10px; text-align: center; }
+        .menu-title { font-weight: bold; font-size: 14px; margin-bottom: 4px; color: #222; }
+        .menu-category { font-size: 11px; color: #888; margin-bottom: 10px; }
+        .menu-price { font-weight: bold; color: #5c3a21; font-size: 15px;}
+
+        /* AREA KANAN: KERANJANG */
+        .cart-area { flex: 3; background: white; border-left: 1px solid #eaeaea; display: flex; flex-direction: column; min-width: 380px; box-shadow: -2px 0 5px rgba(0,0,0,0.02); }
+        .cart-header { padding: 20px; border-bottom: 1px solid #eaeaea; }
+        .cart-header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;}
+        .dine-toggle { display: flex; background: #f0f0f0; border-radius: 8px; overflow: hidden; }
+        .dine-toggle button { padding: 8px 15px; border: none; cursor: pointer; background: transparent; font-size: 12px; font-weight: bold; color: #666; transition: 0.3s;}
+        .dine-toggle button.active { background: #5c3a21; color: white; }
+        
+        .customer-input { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; outline: none; }
+        .customer-input:focus { border-color: #8B4513; }
+
+        .cart-items { flex: 1; display: flex; flex-direction: column; overflow-y: auto; }
+        .empty-cart { margin: auto; text-align: center; color: #aaa; }
+        
+        .cart-item-container { padding: 15px 20px; border-bottom: 1px solid #f0f0f0; }
+        .cart-item-row { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+        .item-info { flex: 2; display: flex; flex-direction: column; }
+        .item-name { font-weight: 600; color: #333; }
+        .item-note-btn { font-size: 11px; color: #007bff; margin-top: 4px; cursor: pointer; display: inline-block; width: fit-content; background: #e6f2ff; padding: 3px 8px; border-radius: 4px; font-weight: 500;}
+        .item-note-btn:hover { background: #cce5ff; }
+        .item-discount { font-size: 11px; color: #d9534f; margin-top: 2px; }
+        
+        .qty-control { display: flex; align-items: center; gap: 8px; flex: 1; justify-content: center; }
+        .qty-btn { border: 1px solid #ddd; background: white; width: 24px; height: 24px; border-radius: 4px; cursor: pointer; font-weight: bold; display: flex; justify-content: center; align-items: center; }
+        .item-price-col { flex: 1; text-align: right; font-weight: bold; color: #5c3a21; }
+        
+        .action-btns { display: flex; gap: 5px; margin-left: 10px;}
+        .btn-icon { background: #f0f0f0; border: none; width: 26px; height: 26px; border-radius: 6px; cursor: pointer; transition: 0.2s;}
+        .btn-icon:hover { background: #ddd; }
+        .btn-icon.del:hover { background: #d9534f; color: white; }
+
+        .cart-footer { padding: 20px; border-top: 1px solid #eaeaea; background-color: #fafafa;}
+        .total-row { display: flex; justify-content: space-between; font-size: 22px; font-weight: bold; margin-bottom: 15px; color: #222;}
+        .btn-pay { width: 100%; padding: 16px; background-color: #d2b48c; color: #5c3a21; font-weight: bold; font-size: 18px; border: none; border-radius: 8px; cursor: pointer; margin-bottom: 10px; transition: 0.2s;}
+        .btn-pay:hover { background-color: #c2a37a; }
+        .footer-actions { display: flex; gap: 10px; }
+        .footer-actions button { flex: 1; padding: 12px; background: white; border: 1px solid #ddd; color: #666; border-radius: 8px; cursor: pointer; font-weight: 500;}
+        .footer-actions button:hover { background: #f0f0f0; }
+
+        /* ================= MODALS GLOBAL ================= */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100vh; background: rgba(0,0,0,0.6); z-index: 1000; display: none; justify-content: center; align-items: center; }
+        .modal-box { background: white; padding: 25px; border-radius: 12px; width: 90%; max-width: 450px; box-shadow: 0 5px 15px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto;}
+        .modal-header { font-size: 18px; font-weight: bold; border-bottom: 1px solid #eee; padding-bottom: 10px; margin-bottom: 15px; color: #5c3a21; display: flex; justify-content: space-between; align-items: center;}
+        
+        /* MODAL CUSTOM TOPPING/CATATAN */
+        .quick-note-btn { padding: 8px 12px; border: 1px solid #ddd; background: white; border-radius: 20px; font-size: 13px; cursor: pointer; transition: 0.2s; white-space: nowrap;}
+        .quick-note-btn:hover { border-color: #8B4513; color: #8B4513; background: #f5f0eb; }
+        .selected-mod-list { background: #fdfaf6; border: 1px dashed #d2b48c; border-radius: 8px; padding: 10px; margin-bottom: 15px; font-size: 13px; color: #5c3a21;}
+        .selected-mod-item { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px solid #f0e6d2;}
+        .selected-mod-item:last-child { border-bottom: none; }
+        .remove-mod-btn { background: #ffe6e6; color: #d9534f; border: none; border-radius: 4px; padding: 2px 6px; cursor: pointer; font-size: 10px;}
+
+        /* PAYMENT MODAL SPECIFIC */
+        .pay-methods { display: flex; gap: 10px; margin-bottom: 15px; }
+        .pay-btn { flex: 1; padding: 15px; border: 1px solid #ddd; border-radius: 8px; cursor: pointer; background: white; font-weight: bold; color: #555; }
+        .pay-btn.active { border-color: #8B4513; background: #f5f0eb; color: #8B4513; }
+        .cash-input-area { display: none; margin-bottom: 15px; }
+        .cash-input { width: 100%; padding: 12px; font-size: 18px; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 10px; outline: none;}
+        .quick-cash { display: flex; gap: 10px; margin-bottom: 10px; }
+        .quick-cash button { flex: 1; padding: 10px; border: 1px solid #ddd; background: white; border-radius: 6px; cursor: pointer; font-weight: bold; color: #555;}
+        .change-display { font-size: 20px; font-weight: bold; color: #28a745; text-align: center; padding: 10px; background: #e6f4ea; border-radius: 8px; margin-bottom: 15px;}
+        .btn-confirm-pay { width: 100%; padding: 15px; background: #5c3a21; color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer;}
+        
+        /* TABLE LIST MODAL */
+        .list-item { padding: 15px 0; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
+
+        /* SUCCESS & END SHIFT OVERLAY */
+        .receipt-box { background: #fcfcfc; border: 1px dashed #ddd; padding: 15px; border-radius: 8px; text-align: left; margin-bottom: 20px; }
+        .receipt-row { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 14px;}
+        .receipt-divider { border: 0; border-top: 1px dashed #ccc; margin: 10px 0; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="header-left">
+            <button class="burger-btn" onclick="toggleSidebar()">☰</button>
+            <h2>☕ Kopi & Pastry</h2>
+            <span class="badge">Kasir — Bagas</span>
+        </div>
+        <div class="time" id="clock">00:00</div>
+    </header>
+
+    <div class="sidebar-overlay" id="sidebar-overlay" onclick="toggleSidebar()"></div>
+
+    <div class="sidebar" id="sidebar">
+        <a onclick="toggleSidebar()">🛒 Layar Kasir</a>
+        <a onclick="openModal('infoShiftModal')">📋 Info Shift & Handover</a>
+        <a onclick="openModal('historyModal'); renderHistory();">📜 Riwayat & Cetak Struk</a>
+        <a onclick="openEndShiftModal()" style="color: #d9534f; border-top: 1px solid #eee; margin-top: 10px;">🚪 Akhiri Shift & Rekap</a>
+    </div>
+
+    <div class="main-content">
+        <div class="menu-area">
+            <input type="text" id="search-input" class="search-bar" placeholder="🔍 Cari menu atau scan barcode..." oninput="searchMenu()">
+            <div class="category-pills" id="category-container"></div>
+            <div class="menu-grid" id="menu-grid"></div>
+        </div>
+
+        <div class="cart-area">
+            <div class="cart-header">
+                <div class="cart-header-top">
+                    <h4>Pesanan Baru</h4>
+                    <div class="dine-toggle">
+                        <button id="btn-dine-in" class="active" onclick="setOrderType('Dine In')">Dine In</button>
+                        <button id="btn-take-away" onclick="setOrderType('Take Away')">Take Away</button>
+                    </div>
+                </div>
+                <input type="text" id="customer-name" class="customer-input" placeholder="✍️ Masukkan Nama Pelanggan...">
+            </div>
+
+            <div class="cart-items" id="cart-container">
+                <div class="empty-cart"><p>Belum ada pesanan.</p></div>
+            </div>
+
+            <div class="cart-footer">
+                <div class="total-row">
+                    <span>Total</span>
+                    <span id="label-total">Rp 0</span>
+                </div>
+                <button class="btn-pay" onclick="openPaymentModal()">💳 Bayar Sekarang</button>
+                <div class="footer-actions">
+                    <button onclick="holdBill()">⏸️ Hold Bill</button>
+                    <button onclick="openModal('holdModal'); renderHolds();">📂 Buka Hold</button>
+                    <button onclick="clearCart()" style="color: #d9534f;">🗑️ Batal</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="startShiftModal" style="display: flex;">
+        <div class="modal-box" style="text-align: center; max-width: 400px;">
+            <div style="font-size: 50px; margin-bottom: 10px;">☀️</div>
+            <h2 style="color: #5c3a21; margin-bottom: 5px;">Buka Shift Kasir</h2>
+            <p style="color: #666; font-size: 14px; margin-bottom: 20px;">Halo Bagas, pastikan untuk menghitung uang modal (kembalian) di laci sebelum memulai melayani pelanggan.</p>
+            
+            <div style="text-align: left; margin-bottom: 25px;">
+                <label style="font-size: 14px; font-weight: bold; color: #444;">Modal Awal Fisik Laci (Rp):</label>
+                <input type="number" id="start-cash-input" class="customer-input" placeholder="Contoh: 150000" style="margin-top: 8px; font-size: 18px;" value="150000">
+            </div>
+
+            <button style="width: 100%; padding: 14px; background: #28a745; color: white; border: none; border-radius: 8px; font-weight: bold; font-size: 16px; cursor: pointer;" onclick="startShift()">Mulai Bekerja 🚀</button>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="modifierModal">
+        <div class="modal-box" style="max-width: 400px;">
+            <div class="modal-header">
+                <span>📝 Tambah Topping & Catatan</span>
+                <span style="cursor:pointer;" onclick="closeModal('modifierModal')">✖</span>
+            </div>
+            
+            <div class="selected-mod-list" id="modal-selected-modifiers" style="display: none;"></div>
+
+            <p style="font-size: 14px; color: #555; margin-bottom: 10px;">Pilihan Topping Cepat:</p>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px;">
+                <button class="quick-note-btn" onclick="addModifier('Extra Shot', 5000)">☕ Extra Shot (+5K)</button>
+                <button class="quick-note-btn" onclick="addModifier('Oat Milk', 8000)">🥛 Oat Milk (+8K)</button>
+                <button class="quick-note-btn" onclick="addModifier('Less Sugar', 0)">📉 Less Sugar</button>
+                <button class="quick-note-btn" onclick="addModifier('Less Ice', 0)">🧊 Less Ice</button>
+            </div>
+
+            <p style="font-size: 14px; color: #555; margin-bottom: 10px;">Catatan Tambahan (Manual):</p>
+            <input type="text" id="custom-note-input" class="customer-input" placeholder="Contoh: Pisah gula, jangan terlalu panas...">
+            
+            <div style="display: flex; gap: 10px; margin-top: 25px;">
+                <button style="flex: 1; padding: 12px; background: #5c3a21; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold;" onclick="saveModifiers()">Selesai & Simpan</button>
+            </div>
+        </div>
+    </div>
+    
+    <div class="modal-overlay" id="paymentModal">
+        <div class="modal-box">
+            <div class="modal-header">
+                <span>Penyelesaian Pembayaran</span>
+                <span style="cursor:pointer;" onclick="closeModal('paymentModal')">✖</span>
+            </div>
+            <h2 style="text-align: center; margin-bottom: 20px; color: #5c3a21;" id="pay-total-display">Rp 0</h2>
+            
+            <div class="pay-methods">
+                <button class="pay-btn active" id="btn-tunai" onclick="setPaymentMethod('Tunai')">💵 Tunai</button>
+                <button class="pay-btn" id="btn-qris" onclick="setPaymentMethod('QRIS')">📱 QRIS</button>
+                <button class="pay-btn" id="btn-debit" onclick="setPaymentMethod('Debit')">💳 Debit</button>
+            </div>
+
+            <div class="cash-input-area" id="cash-area" style="display: block;">
+                <label style="font-size: 14px; color: #666;">Uang Diterima (Rp):</label>
+                <input type="number" id="cash-received" class="cash-input" placeholder="0" oninput="calculateChange()">
+                <div class="quick-cash">
+                    <button onclick="quickCash(50000)">50K</button>
+                    <button onclick="quickCash(100000)">100K</button>
+                    <button onclick="quickCash('Uang Pas')">Uang Pas</button>
+                </div>
+                <div class="change-display" id="change-display">Kembalian: Rp 0</div>
+            </div>
+
+            <button class="btn-confirm-pay" onclick="processFinalPayment()">Selesaikan Transaksi</button>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="successModal">
+        <div class="modal-box" style="text-align: center; max-width: 400px;">
+            <div style="font-size: 55px; margin-bottom: 5px;">✅</div>
+            <h2 style="color: #28a745; margin-bottom: 5px;">Transaksi Berhasil!</h2>
+            <p style="color: #666; margin-bottom: 20px; font-size: 14px;">Nota: <strong id="success-nota"></strong></p>
+            
+            <div class="receipt-box">
+                <div class="receipt-row"><span style="color: #555;">Pelanggan:</span><strong id="success-name"></strong></div>
+                <div class="receipt-row"><span style="color: #555;">Metode Bayar:</span><strong id="success-method"></strong></div>
+                <hr class="receipt-divider">
+                <div class="receipt-row" style="font-size: 18px; color: #5c3a21; margin-top: 10px;"><span>Total:</span><strong id="success-total"></strong></div>
+                <div class="receipt-row" id="success-change-row" style="font-size: 14px; color: #28a745; margin-top: 5px;"><span>Kembalian:</span><strong id="success-change"></strong></div>
+            </div>
+
+            <button style="width: 100%; padding: 14px; background: #5c3a21; color: white; border: none; border-radius: 8px; font-weight: bold; font-size: 16px; cursor: pointer;" onclick="closeSuccessModal()">Selesai & Cetak Struk 🖨️</button>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="infoShiftModal">
+        <div class="modal-box">
+            <div class="modal-header"><span>📋 Info Shift & Handover</span><span style="cursor:pointer;" onclick="closeModal('infoShiftModal')">✖</span></div>
+            <p><strong>Kasir:</strong> Bagas | <strong>Waktu Mulai:</strong> <span id="display-start-time">--:--</span></p>
+            <p style="margin-top: 5px;"><strong>Modal Awal:</strong> <span id="display-start-cash">Rp 0</span></p>
+            <p style="margin-top: 5px;"><strong>Total Penjualan:</strong> <span id="modal-sales" style="color: green;">Rp 0</span></p>
+            <hr style="margin: 15px 0; border: 0; border-top: 1px dashed #ccc;">
+            
+            <h4 style="margin-bottom: 10px;">📉 Catat Kas Keluar (Petty Cash)</h4>
+            <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+                <input type="number" id="petty-amount" placeholder="Nominal Rp" style="flex:1; padding: 8px; border-radius: 6px; border: 1px solid #ddd; outline: none;">
+                <button onclick="recordPettyCash()" style="padding: 8px 15px; background: #f0ad4e; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight:bold;">Catat</button>
+            </div>
+            <p style="font-size: 12px; color: #d9534f;" id="petty-log"></p>
+
+            <h4 style="margin: 15px 0 10px;">📝 Catatan Operan Shift (Handover)</h4>
+            <textarea id="handover-note" rows="3" placeholder="Tulis pesan untuk kasir shift selanjutnya..." style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; outline:none;"></textarea>
+            
+            <button style="width: 100%; padding: 12px; background: #5c3a21; color: white; border: none; border-radius: 8px; margin-top: 15px; cursor: pointer; font-weight:bold;" onclick="closeModal('infoShiftModal')">Tutup Info</button>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="endShiftModal">
+        <div class="modal-box" style="max-width: 400px;">
+            <div class="modal-header">
+                <span>🚪 Tutup Shift & Rekap Kasir</span>
+                <span style="cursor:pointer;" onclick="closeModal('endShiftModal')">✖</span>
+            </div>
+            <p style="color: #666; font-size: 13px; margin-bottom: 15px;">Pastikan jumlah uang fisik di laci sesuai dengan estimasi sistem di bawah ini sebelum mengakhiri shift.</p>
+            
+            <div class="receipt-box">
+                <div class="receipt-row"><span>Waktu Mulai:</span><strong id="end-start-time"></strong></div>
+                <div class="receipt-row"><span>Modal Awal:</span><strong id="end-start-cash"></strong></div>
+                <hr class="receipt-divider">
+                <div class="receipt-row" style="color: #28a745;"><span>Total Pendapatan:</span><strong id="end-total-sales"></strong></div>
+                <div class="receipt-row" style="color: #d9534f;"><span>Total Kas Keluar:</span><strong id="end-petty-cash"></strong></div>
+                <hr class="receipt-divider">
+                <div class="receipt-row" style="font-size: 16px; color: #5c3a21; margin-top: 10px;"><span>Estimasi Uang Fisik Laci:</span><strong id="end-expected-cash"></strong></div>
+            </div>
+
+            <div style="display: flex; gap: 10px;">
+                <button style="flex: 1; padding: 12px; background: #eee; color: #555; border: none; border-radius: 8px; cursor: pointer; font-weight: bold;" onclick="closeModal('endShiftModal')">Batal</button>
+                <button style="flex: 2; padding: 12px; background: #d9534f; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer;" onclick="confirmEndShift()">Selesaikan & Keluar</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="historyModal">
+        <div class="modal-box">
+            <div class="modal-header"><span>📜 Riwayat Transaksi Hari Ini</span><span style="cursor:pointer;" onclick="closeModal('historyModal')">✖</span></div>
+            <div id="history-list" style="max-height: 300px; overflow-y: auto;"></div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="holdModal">
+        <div class="modal-box">
+            <div class="modal-header"><span>📂 Antrean Pesanan Tertunda</span><span style="cursor:pointer;" onclick="closeModal('holdModal')">✖</span></div>
+            <div id="hold-list" style="max-height: 300px; overflow-y: auto;"></div>
+        </div>
+    </div>
+
+    <script>
+        const databaseMenu = [
+            { name: 'Espresso', price: 22000, category: 'Kopi', icon: '☕' },
+            { name: 'Americano', price: 25000, category: 'Kopi', icon: '☕' },
+            { name: 'Latte', price: 32000, category: 'Kopi', icon: '🥛' },
+            { name: 'Cappuccino', price: 32000, category: 'Kopi', icon: '☕' },
+            { name: 'Flat White', price: 32000, category: 'Kopi', icon: '☕' },
+            { name: 'Macchiato', price: 28000, category: 'Kopi', icon: '☕' },
+            { name: 'Mocha', price: 35000, category: 'Kopi', icon: '🍫' },
+            { name: 'Piccolo', price: 28000, category: 'Kopi', icon: '☕' },
+            { name: 'V60 Manual Brew', price: 35000, category: 'Kopi', icon: '⚗️' },
+            { name: 'Japanese Iced Coffee', price: 38000, category: 'Kopi', icon: '🧊' },
+            { name: 'Affogato', price: 35000, category: 'Kopi', icon: '🍨' },
+            { name: 'Caramel Macchiato', price: 38000, category: 'Kopi', icon: '🍯' },
+            { name: 'Hazelnut Latte', price: 35000, category: 'Kopi', icon: '🌰' },
+            { name: 'Vanilla Latte', price: 35000, category: 'Kopi', icon: '🌼' },
+            { name: 'Kopi Susu Gula Aren', price: 25000, category: 'Kopi', icon: '🥤' },
+            { name: 'Cold Brew', price: 35000, category: 'Kopi', icon: '🧊' },
+
+            { name: 'Matcha Latte', price: 35000, category: 'Minuman', icon: '🍵' },
+            { name: 'Taro Latte', price: 30000, category: 'Minuman', icon: '🍠' },
+            { name: 'Red Velvet Latte', price: 32000, category: 'Minuman', icon: '🍰' },
+            { name: 'Signature Chocolate', price: 35000, category: 'Minuman', icon: '🍫' },
+            { name: 'Classic Iced Tea', price: 18000, category: 'Minuman', icon: '🍹' },
+            { name: 'Lemon Tea', price: 22000, category: 'Minuman', icon: '🍋' },
+            { name: 'Lychee Tea', price: 25000, category: 'Minuman', icon: '🍒' },
+            { name: 'Peach Tea', price: 25000, category: 'Minuman', icon: '🍑' },
+            { name: 'Thai Tea', price: 22000, category: 'Minuman', icon: '🧋' },
+            { name: 'Kombucha Apple', price: 35000, category: 'Minuman', icon: '🍾' },
+            { name: 'Mango Smoothies', price: 38000, category: 'Minuman', icon: '🥭' },
+            { name: 'Strawberry Smoothies', price: 38000, category: 'Minuman', icon: '🍓' },
+            { name: 'Mineral Water', price: 10000, category: 'Minuman', icon: '💧' },
+            { name: 'Sparkling Water', price: 15000, category: 'Minuman', icon: '🫧' },
+
+            { name: 'Croissant Butter', price: 25000, category: 'Pastry', icon: '🥐' },
+            { name: 'Pain au Chocolat', price: 30000, category: 'Pastry', icon: '🍫' },
+            { name: 'Almond Croissant', price: 35000, category: 'Pastry', icon: '🥐' },
+            { name: 'Cinnamon Roll', price: 28000, category: 'Pastry', icon: '🥨' },
+            { name: 'Fudgy Brownie', price: 25000, category: 'Pastry', icon: '🥮' },
+            { name: 'New York Cheesecake', price: 40000, category: 'Pastry', icon: '🍰' },
+            { name: 'Blueberry Cheesecake', price: 42000, category: 'Pastry', icon: '🫐' },
+            { name: 'Classic Tiramisu', price: 38000, category: 'Pastry', icon: '🍮' },
+            { name: 'Lemon Tart', price: 32000, category: 'Pastry', icon: '🥧' },
+            { name: 'Apple Pie', price: 35000, category: 'Pastry', icon: '🥧' },
+
+            { name: 'Nasi Goreng Spesial', price: 45000, category: 'Makanan', icon: '🍛' },
+            { name: 'Chicken Katsu Curry', price: 50000, category: 'Makanan', icon: '🍛' },
+            { name: 'Spaghetti Carbonara', price: 48000, category: 'Makanan', icon: '🍝' },
+            { name: 'Spaghetti Aglio Olio', price: 45000, category: 'Makanan', icon: '🍝' },
+            { name: 'Club Sandwich', price: 42000, category: 'Makanan', icon: '🥪' },
+            { name: 'Beef Burger', price: 55000, category: 'Makanan', icon: '🍔' },
+            { name: 'Chicken Wings', price: 38000, category: 'Makanan', icon: '🍗' },
+            { name: 'French Fries', price: 25000, category: 'Makanan', icon: '🍟' },
+            { name: 'Truffle Fries', price: 35000, category: 'Makanan', icon: '🍟' },
+            { name: 'Nachos Grande', price: 40000, category: 'Makanan', icon: '🌮' },
+            { name: 'Caesar Salad', price: 35000, category: 'Makanan', icon: '🥗' }
+        ];
+
+        let cart = []; 
+        let orderType = 'Dine In';
+        let currentGrandTotal = 0;
+        let currentModifierIndex = -1; 
+        
+        // VARIABEL SHIFT BARU
+        let startingCash = 0;
+        let shiftStartTime = "";
+        let totalPettyCash = 0;
+        let totalSalesToday = 0;
+        
+        let heldBills = [];
+        let transactionHistory = [];
+        let currentPaymentMethod = 'Tunai';
+        let currentCategory = 'Semua';
+
+        // UTILS
+        function openModal(id) { document.getElementById(id).style.display = 'flex'; }
+        function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+        function toggleSidebar() { document.getElementById('sidebar').classList.toggle('active'); document.getElementById('sidebar-overlay').classList.toggle('active'); }
+        setInterval(() => { const now = new Date(); document.getElementById('clock').innerText = now.getHours().toString().padStart(2, '0') + ":" + now.getMinutes().toString().padStart(2, '0'); }, 1000);
+
+        // ================= LOGIKA BUKA & TUTUP SHIFT =================
+        function startShift() {
+            let inputCash = document.getElementById('start-cash-input').value;
+            if(!inputCash || inputCash < 0) return alert("Harap masukkan modal awal yang valid!");
+            
+            startingCash = parseInt(inputCash);
+            
+            const now = new Date();
+            shiftStartTime = now.getHours().toString().padStart(2, '0') + ":" + now.getMinutes().toString().padStart(2, '0');
+            
+            // Set Data di Info Shift
+            document.getElementById('display-start-time').innerText = shiftStartTime + " WIB";
+            document.getElementById('display-start-cash').innerText = "Rp " + startingCash.toLocaleString('id-ID');
+            
+            closeModal('startShiftModal');
+        }
+
+        function openEndShiftModal() {
+            // Tutup sidebar dulu
+            document.getElementById('sidebar').classList.remove('active');
+            document.getElementById('sidebar-overlay').classList.remove('active');
+
+            // Kalkulasi
+            let expectedCash = startingCash + totalSalesToday - totalPettyCash;
+
+            // Masukkan data ke modal rekap
+            document.getElementById('end-start-time').innerText = shiftStartTime + " WIB";
+            document.getElementById('end-start-cash').innerText = "Rp " + startingCash.toLocaleString('id-ID');
+            document.getElementById('end-total-sales').innerText = "Rp " + totalSalesToday.toLocaleString('id-ID');
+            document.getElementById('end-petty-cash').innerText = "- Rp " + totalPettyCash.toLocaleString('id-ID');
+            document.getElementById('end-expected-cash').innerText = "Rp " + expectedCash.toLocaleString('id-ID');
+
+            openModal('endShiftModal');
+        }
+
+        function confirmEndShift() {
+            alert("✅ Shift ditutup. Data penjualan, petty cash, dan catatan handover berhasil disimpan ke server.");
+            window.location.href = '../index.html'; // Balik ke halaman login
+        }
+
+        // RENDER MENU & SEARCH
+        function renderCategories() {
+            const categories = ['Semua', 'Kopi', 'Minuman', 'Pastry', 'Makanan'];
+            document.getElementById('category-container').innerHTML = categories.map(cat => 
+                `<div class="pill ${cat === 'Semua' ? 'active' : ''}" onclick="filterMenu('${cat}', this)">${cat}</div>`
+            ).join('');
+        }
+
+        function filterMenu(category, pillElement) {
+            currentCategory = category;
+            document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+            if(pillElement) pillElement.classList.add('active');
+            renderGrid();
+        }
+
+        function searchMenu() {
+            renderGrid();
+        }
+
+        function renderGrid() {
+            const keyword = document.getElementById('search-input').value.toLowerCase();
+            const grid = document.getElementById('menu-grid');
+            grid.innerHTML = '';
+            
+            databaseMenu.forEach(item => {
+                let matchCategory = (currentCategory === 'Semua' || item.category === currentCategory);
+                let matchSearch = item.name.toLowerCase().includes(keyword);
+
+                if (matchCategory && matchSearch) {
+                    grid.innerHTML += `<div class="menu-card" onclick="addToCart('${item.name}', ${item.price})"><div class="menu-icon">${item.icon}</div><div class="menu-title">${item.name}</div><div class="menu-price">Rp ${item.price.toLocaleString('id-ID')}</div></div>`;
+                }
+            });
+        }
+
+        // CART LOGIC
+        function addToCart(name, price) {
+            let existingItem = cart.find(item => item.name === name && item.modifiers.length === 0 && item.note === '');
+            if (existingItem) {
+                existingItem.qty++; 
+            } else {
+                cart.push({ name: name, basePrice: price, qty: 1, note: '', modifiers: [], discount: 0 }); 
+            }
+            updateCartUI(); 
+        }
+
+        function changeQty(index, amount) {
+            cart[index].qty += amount;
+            if (cart[index].qty <= 0) cart.splice(index, 1); 
+            updateCartUI();
+        }
+        function removeItem(index) { cart.splice(index, 1); updateCartUI(); }
+
+        // LOGIKA TOPPING BERLAPIS
+        function promptModifiers(index) {
+            currentModifierIndex = index; 
+            document.getElementById('custom-note-input').value = cart[index].note || ''; 
+            renderModalModifiers(); 
+            openModal('modifierModal');
+        }
+
+        function renderModalModifiers() {
+            let item = cart[currentModifierIndex];
+            let container = document.getElementById('modal-selected-modifiers');
+            if (item.modifiers.length === 0) {
+                container.style.display = 'none';
+                return;
+            }
+            container.style.display = 'block';
+            let html = `<strong>Topping Terpilih:</strong><div style="margin-top: 5px;">`;
+            item.modifiers.forEach((mod, idx) => {
+                html += `
+                <div class="selected-mod-item">
+                    <span>${mod.qty}x ${mod.name} (+Rp ${(mod.price * mod.qty).toLocaleString('id-ID')})</span>
+                    <button class="remove-mod-btn" onclick="removeModifier(${idx})">Hapus</button>
+                </div>`;
+            });
+            html += `</div>`;
+            container.innerHTML = html;
+        }
+
+        function addModifier(name, price) {
+            if (currentModifierIndex > -1) {
+                let item = cart[currentModifierIndex];
+                let existingMod = item.modifiers.find(m => m.name === name);
+                if (existingMod) existingMod.qty++; 
+                else item.modifiers.push({ name: name, price: price, qty: 1 });
+                renderModalModifiers(); 
+                updateCartUI(); 
+            }
+        }
+
+        function removeModifier(modIndex) {
+            if (currentModifierIndex > -1) {
+                cart[currentModifierIndex].modifiers.splice(modIndex, 1);
+                renderModalModifiers();
+                updateCartUI();
+            }
+        }
+
+        function saveModifiers() {
+            if (currentModifierIndex > -1) {
+                cart[currentModifierIndex].note = document.getElementById('custom-note-input').value;
+                updateCartUI();
+                closeModal('modifierModal');
+            }
+        }
+
+        function promptItemDiscount(index) {
+            let disc = prompt("Masukkan diskon untuk item ini (Nominal Rupiah):", cart[index].discount || "0");
+            if(disc !== null && !isNaN(disc)) {
+                cart[index].discount = parseInt(disc);
+                updateCartUI();
+            }
+        }
+
+        // REFRESH UI KERANJANG
+        function updateCartUI() {
+            const container = document.getElementById('cart-container');
+            const labelTot = document.getElementById('label-total');
+            
+            if (cart.length === 0) {
+                container.innerHTML = `<div class="empty-cart"><p>Belum ada pesanan.</p></div>`;
+                labelTot.innerText = 'Rp 0';
+                currentGrandTotal = 0;
+                return;
+            }
+
+            let html = '';
+            let subtotal = 0;
+
+            cart.forEach((item, index) => {
+                let modSum = 0;
+                let modHtml = '';
+                item.modifiers.forEach(mod => {
+                    modSum += (mod.price * mod.qty);
+                    modHtml += `<div style="font-size: 11px; color: #8B4513;">+ ${mod.qty}x ${mod.name}</div>`;
+                });
+
+                let itemTotal = ((item.basePrice + modSum) * item.qty) - item.discount;
+                subtotal += itemTotal;
+                
+                let noteHtml = item.note ? `<div style="font-size: 11px; color: #555;">📝 ${item.note}</div>` : '';
+                let discHtml = item.discount > 0 ? `<div class="item-discount">Diskon: -Rp ${item.discount.toLocaleString('id-ID')}</div>` : '';
+                
+                html += `
+                <div class="cart-item-container">
+                    <div class="cart-item-row">
+                        <div class="item-info">
+                            <span class="item-name">${item.name}</span>
+                            <div class="item-note-btn" onclick="promptModifiers(${index})">⚙️ Atur Topping/Catatan</div>
+                            ${modHtml}
+                            ${noteHtml}
+                            ${discHtml}
+                        </div>
+                        <div class="qty-control">
+                            <button class="qty-btn" onclick="changeQty(${index}, -1)">-</button>
+                            <span>${item.qty}</span>
+                            <button class="qty-btn" onclick="changeQty(${index}, 1)">+</button>
+                        </div>
+                        <div class="item-price-col">Rp ${itemTotal.toLocaleString('id-ID')}</div>
+                        <div class="action-btns">
+                            <button class="btn-icon" title="Diskon Item" onclick="promptItemDiscount(${index})">%</button>
+                            <button class="btn-icon del" title="Hapus" onclick="removeItem(${index})">🗑️</button>
+                        </div>
+                    </div>
+                </div>`;
+            });
+
+            container.innerHTML = html;
+            currentGrandTotal = subtotal;
+            labelTot.innerText = 'Rp ' + currentGrandTotal.toLocaleString('id-ID');
+        }
+
+        function setOrderType(type) {
+            orderType = type;
+            document.getElementById('btn-dine-in').classList.toggle('active', type === 'Dine In');
+            document.getElementById('btn-take-away').classList.toggle('active', type === 'Take Away');
+        }
+
+        // HOLD BILL
+        function holdBill() {
+            let custName = document.getElementById('customer-name').value || "Tamu";
+            if(cart.length > 0) {
+                heldBills.push({ name: custName, cartData: JSON.parse(JSON.stringify(cart)), total: currentGrandTotal });
+                alert(`Pesanan atas nama ${custName} berhasil disimpan ke antrean Hold.`);
+                clearCart(true); 
+            }
+        }
+        function renderHolds() {
+            const list = document.getElementById('hold-list');
+            if(heldBills.length === 0) return list.innerHTML = "<p style='text-align:center; color:#888;'>Tidak ada antrean.</p>";
+            list.innerHTML = heldBills.map((bill, index) => `
+                <div class="list-item">
+                    <div><strong>${bill.name}</strong><br><small>Rp ${bill.total.toLocaleString('id-ID')}</small></div>
+                    <button onclick="restoreBill(${index})" style="padding: 8px 15px; background: #5c3a21; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight:bold;">Lanjutkan</button>
+                </div>
+            `).join('');
+        }
+        function restoreBill(index) {
+            cart = JSON.parse(JSON.stringify(heldBills[index].cartData));
+            document.getElementById('customer-name').value = heldBills[index].name;
+            heldBills.splice(index, 1);
+            updateCartUI();
+            closeModal('holdModal');
+        }
+
+        // PETTY CASH
+        function recordPettyCash() {
+            let amount = document.getElementById('petty-amount').value;
+            if(amount && amount > 0) {
+                let num = parseInt(amount);
+                totalPettyCash += num;
+                document.getElementById('petty-log').innerHTML += `<br>- Kas Keluar: Rp ${num.toLocaleString('id-ID')}`;
+                document.getElementById('petty-amount').value = '';
+                alert("Petty cash berhasil dicatat!");
+            }
+        }
+
+        // PEMBAYARAN & KEMBALIAN
+        function openPaymentModal() {
+            if(cart.length === 0) return alert("Keranjang kosong!");
+            document.getElementById('pay-total-display').innerText = "Total: Rp " + currentGrandTotal.toLocaleString('id-ID');
+            setPaymentMethod('Tunai'); 
+            document.getElementById('cash-received').value = '';
+            document.getElementById('change-display').innerText = 'Kembalian: Rp 0';
+            openModal('paymentModal');
+        }
+        function setPaymentMethod(method) {
+            currentPaymentMethod = method;
+            document.querySelectorAll('.pay-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(method === 'Tunai' ? 'btn-tunai' : method === 'QRIS' ? 'btn-qris' : 'btn-debit').classList.add('active');
+            document.getElementById('cash-area').style.display = method === 'Tunai' ? 'block' : 'none';
+        }
+        function quickCash(amount) {
+            if(amount === 'Uang Pas') document.getElementById('cash-received').value = currentGrandTotal;
+            else document.getElementById('cash-received').value = amount;
+            calculateChange();
+        }
+        function calculateChange() {
+            let cash = document.getElementById('cash-received').value;
+            let change = cash - currentGrandTotal;
+            if(change < 0) change = 0;
+            document.getElementById('change-display').innerText = 'Kembalian: Rp ' + change.toLocaleString('id-ID');
+        }
+
+        function processFinalPayment() {
+            if(currentPaymentMethod === 'Tunai' && document.getElementById('cash-received').value < currentGrandTotal) {
+                return alert("Uang tunai kurang dari total tagihan!");
+            }
+            
+            let custName = document.getElementById('customer-name').value || "Tamu";
+            let notaId = "#KP-" + Math.floor(1000 + Math.random() * 9000);
+            
+            // Simpan Riwayat
+            transactionHistory.push({ nota: notaId, name: custName, total: currentGrandTotal, method: currentPaymentMethod });
+            totalSalesToday += currentGrandTotal;
+            document.getElementById('modal-sales').innerText = "Rp " + totalSalesToday.toLocaleString('id-ID');
+
+            // Set Data untuk Modal Sukses (Struk Mini)
+            document.getElementById('success-nota').innerText = notaId;
+            document.getElementById('success-name').innerText = custName;
+            document.getElementById('success-method').innerText = currentPaymentMethod;
+            document.getElementById('success-total').innerText = "Rp " + currentGrandTotal.toLocaleString('id-ID');
+            
+            if (currentPaymentMethod === 'Tunai') {
+                let cash = document.getElementById('cash-received').value;
+                let change = cash - currentGrandTotal;
+                document.getElementById('success-change-row').style.display = 'flex';
+                document.getElementById('success-change').innerText = "Rp " + change.toLocaleString('id-ID');
+            } else {
+                document.getElementById('success-change-row').style.display = 'none';
+            }
+
+            // Tutup Modal Bayar, Buka Modal Sukses
+            closeModal('paymentModal');
+            openModal('successModal');
+        }
+
+        function closeSuccessModal() {
+            closeModal('successModal');
+            clearCart(true); // Bersihkan layar untuk pelanggan berikutnya
+        }
+
+        // RIWAYAT TRANSAKSI
+        function renderHistory() {
+            const list = document.getElementById('history-list');
+            if(transactionHistory.length === 0) return list.innerHTML = "<p style='text-align:center; color:#888;'>Belum ada transaksi hari ini.</p>";
+            list.innerHTML = transactionHistory.map(trx => `
+                <div class="list-item">
+                    <div><strong>${trx.nota}</strong> - ${trx.name}<br><small>${trx.method} | Rp ${trx.total.toLocaleString('id-ID')}</small></div>
+                    <button onclick="alert('Mencetak ulang struk ${trx.nota}...')" style="padding: 6px 12px; background: #eee; border: 1px solid #ddd; border-radius: 6px; cursor: pointer;">🖨️ Cetak</button>
+                </div>
+            `).join('');
+        }
+
+        function clearCart(bypassAlert = false) {
+            if (bypassAlert || confirm('Yakin membatalkan pesanan ini?')) {
+                cart = [];
+                document.getElementById('customer-name').value = '';
+                setOrderType('Dine In');
+                updateCartUI();
+            }
+        }
+
+        // INISIALISASI AWAL
+        renderCategories();
+        filterMenu('Semua', document.querySelector('.pill.active'));
+    </script>
+</body>
+</html>jh

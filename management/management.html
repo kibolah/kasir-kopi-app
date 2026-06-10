@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel Management</title>
+    <style>
+        /* Reset & Base */
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #f8f9fa; display: flex; height: 100vh; overflow: hidden; }
+
+        /* HEADER */
+        header { background-color: #5c3a21; color: white; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; position: fixed; width: 100%; top: 0; z-index: 100; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .header-left { display: flex; align-items: center; gap: 15px; }
+        .burger-btn { background: none; border: none; color: white; font-size: 26px; cursor: pointer; transition: 0.2s; }
+        .burger-btn:hover { transform: scale(1.1); }
+        .badge { background-color: rgba(255,255,255,0.2); padding: 5px 12px; border-radius: 20px; font-size: 12px; margin-left: 10px;}
+
+        /* OVERLAY GELAP SIDEBAR */
+        .sidebar-overlay { position: fixed; top: 56px; left: 0; width: 100%; height: calc(100vh - 56px); background: rgba(0,0,0,0.5); z-index: 98; opacity: 0; visibility: hidden; transition: 0.3s; }
+        .sidebar-overlay.active { opacity: 1; visibility: visible; }
+
+        /* SIDEBAR */
+        .sidebar { position: fixed; left: -250px; top: 56px; width: 250px; height: calc(100% - 56px); background-color: #fff; box-shadow: 2px 0 10px rgba(0,0,0,0.1); transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1); z-index: 99; padding-top: 10px; }
+        .sidebar.active { left: 0; }
+        .sidebar a { display: block; padding: 15px 20px; color: #333; text-decoration: none; border-bottom: 1px solid #f0f0f0; font-weight: 500; cursor: pointer;}
+        .sidebar a:hover, .sidebar a.active { background-color: #f5f0eb; color: #8B4513; padding-left: 25px; transition: 0.2s;}
+
+        /* MAIN CONTENT LAYOUT */
+        .main-content { flex: 1; margin-top: 56px; height: calc(100vh - 56px); padding: 25px; overflow-y: auto; background-color: #fcfcfc; }
+        
+        /* KOMPONEN TAB HIDE/SHOW */
+        .view-section { display: none; }
+        .view-section.active { display: block; }
+
+        h2.section-title { color: #333; margin-bottom: 20px; border-bottom: 2px solid #eaeaea; padding-bottom: 10px; }
+
+        /* KARTU STATISTIK (DASHBOARD) */
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; margin-bottom: 30px; }
+        .stats-card { background: white; border: 1px solid #eaeaea; border-radius: 12px; padding: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.02); }
+        .stats-card h4 { color: #888; font-size: 14px; margin-bottom: 5px; text-transform: uppercase; }
+        .stats-card .value { font-size: 24px; font-weight: bold; color: #5c3a21; }
+
+        /* TABEL DATA DESAIN */
+        .table-container { background: white; border: 1px solid #eaeaea; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.02); margin-bottom: 30px;}
+        table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
+        th, td { padding: 15px 20px; border-bottom: 1px solid #eee; }
+        th { background-color: #fafafa; font-weight: 600; color: #555; }
+        tr:hover { background-color: #f9f9f9; }
+
+        /* BADGES STATUS & TOMBOL ACTION */
+        .status-badge { padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 500; }
+        .status-badge.available { background-color: #e6f4ea; color: #137333; }
+        .status-badge.empty { background-color: #fce8e6; color: #c5221f; }
+        
+        .btn-action { padding: 6px 12px; border: 1px solid #ddd; background: white; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 500; transition: 0.2s;}
+        .btn-action:hover { border-color: #8B4513; color: #8B4513; }
+        .btn-toggle-status { background: #f5f0eb; color: #5c3a21; border: none; }
+        .btn-toggle-status:hover { background: #e8dfd5; }
+
+        /* FORM INPUT BARU */
+        .form-box { background: white; border: 1px solid #eaeaea; border-radius: 12px; padding: 25px; box-shadow: 0 2px 4px rgba(0,0,0,0.02); max-width: 500px; margin-top: 20px; }
+        .form-group { margin-bottom: 15px; display: flex; flex-direction: column; gap: 5px; }
+        .form-group label { font-size: 14px; font-weight: 500; color: #444; }
+        .form-group input, .form-group select { padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; outline: none; }
+        .form-group input:focus, .form-group select:focus { border-color: #8B4513; }
+        .btn-submit { background-color: #8B4513; color: white; padding: 12px; border: none; border-radius: 8px; font-size: 14px; font-weight: bold; cursor: pointer; transition: 0.2s; margin-top: 10px;}
+        .btn-submit:hover { background-color: #5c3a21; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="header-left">
+            <button class="burger-btn" onclick="toggleSidebar()">☰</button>
+            <h2>👔 Panel Management</h2>
+            <span class="badge">Manager — Bagas</span>
+        </div>
+        <div class="time" id="clock">00:00</div>
+    </header>
+
+    <div class="sidebar-overlay" id="sidebar-overlay" onclick="toggleSidebar()"></div>
+
+    <div class="sidebar" id="sidebar">
+        <a id="link-dashboard" class="active" onclick="switchView('dashboard')">📊 Ringkasan & Laporan</a>
+        <a id="link-menu" onclick="switchView('menu')">🍔 Manajemen Menu</a>
+        <a id="link-stok" onclick="switchView('stok')">📦 Stok Bahan Baku</a>
+        <a href="../index.html" style="color: #d9534f; border-top: 1px solid #eee; margin-top: 10px;">🚪 Keluar Kelola</a>
+    </div>
+
+    <div class="main-content">
+
+        <div id="view-dashboard" class="view-section active">
+            <h2 class="section-title">Ringkasan Operasional Hari Ini</h2>
+            
+            <div class="stats-grid">
+                <div class="stats-card">
+                    <h4>Total Pendapatan</h4>
+                    <div class="value">Rp 1.420.000</div>
+                </div>
+                <div class="stats-card">
+                    <h4>Transaksi Sukses</h4>
+                    <div class="value">42 Nota</div>
+                </div>
+                <div class="stats-card">
+                    <h4>Produk Terlaris</h4>
+                    <div class="value" style="font-size: 18px; margin-top: 5px;">🥛 Iced Latte (18 Cup)</div>
+                </div>
+            </div>
+
+            <h3 style="margin-bottom: 15px; color: #444;">Performa Kasir Aktif</h3>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Nama Kasir</th>
+                            <th>Mulai Shift</th>
+                            <th>Status Shift</th>
+                            <th>Total Penjualan Shift</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Bagas</strong></td>
+                            <td>08:00 WIB</td>
+                            <td><span class="status-badge available">Aktif Bekerja</span></td>
+                            <td>Rp 850.000</td>
+                        </tr>
+                        <tr>
+                            <td>Andi Wijaya</td>
+                            <td>Yesterday</td>
+                            <td><span class="status-badge" style="background:#eee; color:#666;">Selesai</span></td>
+                            <td>Rp 570.000</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="view-menu" class="view-section">
+            <h2 class="section-title">Pengaturan Menu Produk</h2>
+            
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Ikon</th>
+                            <th>Nama Produk</th>
+                            <th>Kategori</th>
+                            <th>Harga Jual</th>
+                            <th>Status Menu</th>
+                            <th>Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="menu-table-body">
+                        </tbody>
+                </table>
+            </div>
+
+            <h3 style="color: #444;">➕ Tambah Menu Baru</h3>
+            <div class="form-box">
+                <form id="addMenuForm">
+                    <div class="form-group">
+                        <label>Nama Menu</label>
+                        <input type="text" id="menuName" placeholder="Contoh: Matcha Latte" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Kategori</label>
+                        <select id="menuCategory" required>
+                            <option value="Kopi">Kopi</option>
+                            <option value="Minuman">Minuman</option>
+                            <option value="Pastry">Pastry</option>
+                            <option value="Makanan">Makanan</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Harga Jual (Rp)</label>
+                        <input type="number" id="menuPrice" placeholder="Contoh: 30000" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Pilih Emoji Ikon</label>
+                        <select id="menuIcon">
+                            <option value="☕">☕ Gelas Kopi Hangat</option>
+                            <option value="🥛">🥛 Gelas Susu Dingin</option>
+                            <option value="🧊">🧊 Es Batu Kristal</option>
+                            <option value="🥐">🥐 Croissant</option>
+                            <option value="🍰">🍰 Slice Cake</option>
+                            <option value="🥪">🥪 Sandwich</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn-submit">Simpan Menu Baru</button>
+                </form>
+            </div>
+        </div>
+
+        <div id="view-stok" class="view-section">
+            <h2 class="section-title">Logistik & Stok Bahan Baku</h2>
+            
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Bahan Baku</th>
+                            <th>Sisa Stok Saat Ini</th>
+                            <th>Satuan Ukur</th>
+                            <th>Status Batas</th>
+                            <th>Aksi Update</th>
+                        </tr>
+                    </thead>
+                    <tbody id="stock-table-body">
+                        </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // 1. DATA SEDERHANA KELOLA SEBELUM KE FIREBASE
+        let managementMenu = [
+            { name: 'Espresso', price: 22000, category: 'Kopi', icon: '☕', status: 'Tersedia' },
+            { name: 'Americano', price: 25000, category: 'Kopi', icon: '☕', status: 'Tersedia' },
+            { name: 'Latte', price: 32000, category: 'Kopi', icon: '🥛', status: 'Tersedia' },
+            { name: 'Croissant', price: 28000, category: 'Pastry', icon: '🥐', status: 'Tersedia' },
+            { name: 'Cheese Cake', price: 38000, category: 'Pastry', icon: '🍰', status: 'Habis' }
+        ];
+
+        let inventoryStock = [
+            { material: 'Biji Kopi Espresso (House Blend)', qty: 8.5, unit: 'Kg', alert: 'Aman' },
+            { material: 'Susu Fresh Milk Diamond', qty: 24, unit: 'Liter', alert: 'Aman' },
+            { material: 'Oatmilk Oatside', qty: 3, unit: 'Liter', alert: 'Menipis' },
+            { material: 'Mentega / Butter Croissant', qty: 0, unit: 'Pack', alert: 'Habis' },
+            { material: 'Paper Cup 8oz', qty: 350, unit: 'Pcs', alert: 'Aman' }
+        ];
+
+        // 2. FUNGSI NAVIGASI TAB UTAMA
+        function switchView(viewName) {
+            // Sembunyikan semua section konten
+            document.querySelectorAll('.view-section').forEach(sec => sec.classList.remove('active'));
+            // Tampilkan section yang dipilih
+            document.getElementById(`view-${viewName}`).classList.add('active');
+
+            // Ubah gaya tombol aktif di sidebar
+            document.querySelectorAll('.sidebar a').forEach(link => link.classList.remove('active'));
+            document.getElementById(`link-${viewName}`).classList.add('active');
+
+            // Otomatis tutup sidebar di mobile/tablet setelah klik
+            document.getElementById('sidebar').classList.remove('active');
+            document.getElementById('sidebar-overlay').classList.remove('active');
+        }
+
+        // 3. FUNGSI SIDEBAR & CLOCK
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('active');
+            document.getElementById('sidebar-overlay').classList.toggle('active');
+        }
+
+        setInterval(() => {
+            const now = new Date();
+            document.getElementById('clock').innerText = 
+                now.getHours().toString().padStart(2, '0') + ":" + 
+                now.getMinutes().toString().padStart(2, '0');
+        }, 1000);
+
+        // 4. LOGIKA CRUD MANAJEMEN MENU
+        function renderMenuTable() {
+            const tbody = document.getElementById('menu-table-body');
+            tbody.innerHTML = managementMenu.map((item, index) => `
+                <tr>
+                    <td style="font-size: 22px;">${item.icon}</td>
+                    <td><strong>${item.name}</strong></td>
+                    <td>${item.category}</td>
+                    <td>Rp ${item.price.toLocaleString('id-ID')}</td>
+                    <td>
+                        <span class="status-badge ${item.status === 'Tersedia' ? 'available' : 'empty'}">
+                            ${item.status}
+                        </span>
+                    </td>
+                    <td>
+                        <button class="btn-action btn-toggle-status" onclick="toggleMenuStatus(${index})">
+                            🔄 Ubah Status
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function toggleMenuStatus(index) {
+            managementMenu[index].status = managementMenu[index].status === 'Tersedia' ? 'Habis' : 'Tersedia';
+            renderMenuTable();
+        }
+
+        document.getElementById('addMenuForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const name = document.getElementById('menuName').value;
+            const category = document.getElementById('menuCategory').value;
+            const price = parseInt(document.getElementById('menuPrice').value);
+            const icon = document.getElementById('menuIcon').value;
+
+            managementMenu.push({ name, price, category, icon, status: 'Tersedia' });
+            renderMenuTable();
+            
+            // Reset isian form
+            this.reset();
+            alert(`Menu "${name}" Berhasil Ditambahkan ke Sistem!`);
+        });
+
+        // 5. LOGIKA MANAJEMEN STOK
+        function renderStockTable() {
+            const tbody = document.getElementById('stock-table-body');
+            tbody.innerHTML = inventoryStock.map((item, index) => {
+                let alertStyle = '';
+                if(item.alert === 'Menipis') alertStyle = 'background: #fff3cd; color: #856404;';
+                if(item.alert === 'Habis') alertStyle = 'background: #f8d7da; color: #721c24;';
+                
+                return `
+                <tr>
+                    <td><strong>${item.material}</strong></td>
+                    <td style="font-size: 16px; font-weight: bold;">${item.qty}</td>
+                    <td>${item.unit}</td>
+                    <td>
+                        <span class="status-badge" style="border: 1px solid #ddd; ${alertStyle}">
+                            ${item.alert}
+                        </span>
+                    </td>
+                    <td>
+                        <button class="btn-action" onclick="updateStockAmount(${index})">✏️ Sesuaikan Stok</button>
+                    </td>
+                </tr>`;
+            }).join('');
+        }
+
+        function updateStockAmount(index) {
+            let currentQty = inventoryStock[index].qty;
+            let newQty = prompt(`Update jumlah stok baru untuk ${inventoryStock[index].material}:`, currentQty);
+            
+            if (newQty !== null && !isNaN(newQty)) {
+                let num = parseFloat(newQty);
+                inventoryStock[index].qty = num;
+                
+                // Kalkulasi status peringatan otomatis
+                if(num <= 0) inventoryStock[index].alert = 'Habis';
+                else if (num <= 5 && inventoryStock[index].unit !== 'Pcs') inventoryStock[index].alert = 'Menipis';
+                else inventoryStock[index].alert = 'Aman';
+                
+                renderStockTable();
+            }
+        }
+
+        // Jalankan render tabel saat halaman pertama kali dibuka
+        renderMenuTable();
+        renderStockTable();
+    </script>
+</body>
+</html>
